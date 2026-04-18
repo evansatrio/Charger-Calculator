@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#19193D">
+<title>EV Charging Calculator</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #FFFFFF;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #1A1A1A; -webkit-font-smoothing: antialiased; }
+  #ev-app { display: flex; flex-direction: column; height: 100%; width: 100%; overflow: hidden; }
+  .ev-bar { padding: 14px 16px; display: flex; align-items: center; gap: 10px;
+    background: #19193D; color: white; flex-shrink: 0; min-height: 56px; }
+  .ev-bar .ev-title { font-size: 17px; font-weight: 500; flex: 1; }
+  .ev-bar button { background: transparent; border: none; color: white; padding: 8px;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 8px; min-width: 40px; min-height: 40px; }
+  .ev-bar button:active { background: rgba(255,255,255,0.15); }
+  .ev-content { padding: 16px; flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .ev-card-tinted { background: #F5F5F5; border-radius: 8px; padding: 14px; }
+  .ev-row { display: flex; justify-content: space-between; align-items: center;
+    font-size: 14px; padding: 3px 0; }
+  .ev-row .lbl { color: #666666; }
+  .ev-row .val { font-weight: 500; color: #1A1A1A; }
+  .ev-primary { background: #FF3131; color: white; border: none; padding: 14px 16px;
+    border-radius: 8px; font-size: 15px; font-weight: 500; cursor: pointer;
+    width: 100%; display: inline-flex; align-items: center; justify-content: center;
+    gap: 8px; min-height: 48px; font-family: inherit; }
+  .ev-primary:active { background: #E62828; }
+  .ev-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+  .ev-secondary { background: transparent; color: #19193D; border: 1px solid #19193D;
+    padding: 14px 16px; border-radius: 8px; font-size: 15px; font-weight: 500;
+    cursor: pointer; width: 100%; display: inline-flex; align-items: center;
+    justify-content: center; gap: 8px; min-height: 48px; font-family: inherit; }
+  .ev-secondary:active { background: rgba(25,25,61,0.08); }
+  .ev-field { display: block; width: 100%; padding: 12px 14px; border: 1px solid #E0E0E0;
+    border-radius: 8px; background: #FFFFFF; color: #1A1A1A; font-size: 15px;
+    font-family: inherit; min-height: 48px; }
+  .ev-field:focus { outline: none; border-color: #FF3131; box-shadow: 0 0 0 2px rgba(255,49,49,0.2); }
+  .ev-field:disabled { opacity: 0.5; background: #F5F5F5; }
+  select.ev-field { appearance: none; -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23666' d='M6 8L0 0h12z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 14px center; padding-right: 36px; }
+  .ev-label { font-size: 13px; color: #666666; margin-bottom: 6px; display: block; font-weight: 500; }
+  .ev-help { font-size: 12px; color: #999999; margin-top: 4px; }
+  .ev-stack > * + * { margin-top: 14px; }
+  .ev-car-card { background: #F5F5F5; border-radius: 8px; padding: 14px;
+    display: flex; align-items: center; gap: 12px; cursor: pointer; }
+  .ev-car-card:active { background: #E8E8E8; }
+  .ev-car-icon { color: #FF3131; flex-shrink: 0; }
+  .ev-car-body { flex: 1; min-width: 0; }
+  .ev-car-name { font-size: 15px; font-weight: 500; color: #1A1A1A; }
+  .ev-car-variant { font-size: 13px; color: #666666; margin-top: 1px; }
+  .ev-car-spec { font-size: 12px; color: #999999; margin-top: 4px; }
+  .ev-del-btn { background: transparent; border: none; color: #C62828; padding: 8px;
+    cursor: pointer; min-width: 40px; min-height: 40px; }
+  .ev-del-btn:active { background: rgba(198,40,40,0.1); border-radius: 8px; }
+  .ev-empty { text-align: center; padding: 60px 20px; color: #666666;
+    font-size: 14px; line-height: 1.6; }
+  .ev-pct-row { display: flex; align-items: center; gap: 12px; }
+  .ev-pct-row input[type=range] { flex: 1; accent-color: #FF3131; height: 32px; }
+  .ev-pct-val { font-size: 18px; font-weight: 500; min-width: 88px; text-align: right;
+    color: #1A1A1A; font-variant-numeric: tabular-nums; }
+  .ev-warn { background: #FFF4E5; color: #8A5A00; border-radius: 8px;
+    padding: 10px 12px; font-size: 13px; line-height: 1.5; margin-top: 10px;
+    display: flex; gap: 8px; align-items: flex-start; }
+  .ev-calc-card { background: #FFE8EA; color: #19193D; border-radius: 8px; padding: 14px; }
+  .ev-calc-card.invalid { background: #FFEBEE; color: #C62828; }
+  .ev-mini-card { background: #F5F5F5; border-left: 3px solid #FF3131;
+    border-radius: 8px; padding: 12px 14px; }
+  .ev-section-label { font-size: 11px; font-weight: 600; color: #999999;
+    text-transform: uppercase; letter-spacing: 0.5px; margin: 6px 0; }
+  .ev-divider { height: 1px; background: #E0E0E0; margin: 4px 0; }
+  .ev-timer-num { font-size: 64px; font-weight: 500; color: #FF3131; text-align: center;
+    font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .ev-timer-sub { text-align: center; font-size: 14px; color: #666666; margin-top: 8px; }
+  .ev-progress { height: 8px; background: #E8E8E8; border-radius: 4px;
+    overflow: hidden; margin: 22px 0; }
+  .ev-progress-bar { height: 100%; background: #FF3131; transition: width 0.3s; }
+  .ev-button-row { display: flex; gap: 10px; }
+  .ev-button-row > * { flex: 1; }
+  .ev-toast { background: #1A1A1A; color: #FFFFFF; padding: 12px 16px;
+    border-radius: 8px; font-size: 14px; margin-top: 12px; }
+  .ev-complete { background: #FFE8EA; color: #19193D; border-radius: 8px;
+    padding: 22px; text-align: center; margin-top: 16px; }
+  .ev-counter { display: flex; justify-content: space-between; font-size: 12px;
+    color: #666666; margin-bottom: 12px; }
+  .ev-about-logo { width: 112px; height: 112px; border-radius: 18px; display: block;
+    margin: 0 auto 20px; border: 1px solid #E0E0E0; }
+  .ev-about-h { text-align: center; font-size: 20px; font-weight: 500; color: #1A1A1A; }
+  .ev-about-sub { text-align: center; font-size: 13px; color: #666666; margin-top: 4px; }
+  .ev-about-body { font-size: 15px; line-height: 1.6; color: #1A1A1A; margin-top: 22px; }
+  .ev-about-meta { font-size: 14px; color: #666666; margin-top: 22px;
+    padding-top: 18px; border-top: 1px solid #E0E0E0; }
+  .ev-about-meta strong { font-weight: 500; color: #1A1A1A; }
+  .ev-about-meta a { color: #FF3131; text-decoration: none; padding: 6px 0; display: inline-block; }
+</style>
+</head>
+<body>
+<div id="ev-app"></div>
+
+<script>
+(function() {
+  const EV_CATALOG = [
+    { brand: 'BYD', model: 'Atto 1', variant: 'Standard Range Dynamic', batteryKwh: 30.08, maxKw: 85, acOnly: false },
+    { brand: 'BYD', model: 'Atto 1', variant: 'Long Range Premium', batteryKwh: 38.88, maxKw: 85, acOnly: false },
+    { brand: 'BYD', model: 'M6', variant: 'Standard', batteryKwh: 55.4, maxKw: 115, acOnly: false },
+    { brand: 'BYD', model: 'M6', variant: 'Superior', batteryKwh: 71.8, maxKw: 115, acOnly: false },
+    { brand: 'BYD', model: 'Sealion 7', variant: 'Standard', batteryKwh: 71.8, maxKw: 110, acOnly: false },
+    { brand: 'BYD', model: 'Sealion 7', variant: 'Mid', batteryKwh: 80.64, maxKw: 110, acOnly: false },
+    { brand: 'BYD', model: 'Sealion 7', variant: 'Premium', batteryKwh: 82.5, maxKw: 150, acOnly: false },
+    { brand: 'BYD', model: 'Dolphin', variant: 'Standard', batteryKwh: 44.9, maxKw: 60, acOnly: false },
+    { brand: 'Denza', model: 'D9', variant: 'EV 620', batteryKwh: 103.36, maxKw: 166, acOnly: false },
+    { brand: 'Wuling', model: 'Air EV', variant: 'Standard Range', batteryKwh: 17.3, maxKw: 2.0, acOnly: true, note: 'AC only (max 2.0 kW)' },
+    { brand: 'Wuling', model: 'Air EV', variant: 'Long Range', batteryKwh: 26.7, maxKw: 6.6, acOnly: true, note: 'AC only (max 6.6 kW)' },
+    { brand: 'Wuling', model: 'Binguo EV', variant: 'Pro', batteryKwh: 31.9, maxKw: 50, acOnly: false },
+    { brand: 'Wuling', model: 'Binguo EV', variant: 'Max', batteryKwh: 37.9, maxKw: 50, acOnly: false },
+    { brand: 'Wuling', model: 'Cloud EV', variant: 'Standard', batteryKwh: 37.9, maxKw: 50, acOnly: false },
+    { brand: 'Wuling', model: 'Cloud EV', variant: 'Premium', batteryKwh: 50.6, maxKw: 50, acOnly: false },
+    { brand: 'Chery', model: 'OMODA E5', variant: 'Standard', batteryKwh: 61.06, maxKw: 80, acOnly: false },
+    { brand: 'Chery', model: 'iCar 03 (J6)', variant: 'RWD Standard', batteryKwh: 65.6, maxKw: 85, acOnly: false },
+    { brand: 'Chery', model: 'iCar 03 (J6)', variant: 'RWD Premium', batteryKwh: 69.77, maxKw: 85, acOnly: false },
+    { brand: 'Chery', model: 'iCar 03 (J6)', variant: 'AWD', batteryKwh: 69.77, maxKw: 85, acOnly: false },
+    { brand: 'GAC Aion', model: 'Aion V', variant: 'Standard', batteryKwh: 62.7, maxKw: 180, acOnly: false },
+    { brand: 'GAC Aion', model: 'Aion V', variant: 'Premium', batteryKwh: 75.26, maxKw: 180, acOnly: false },
+    { brand: 'GAC Aion', model: 'Hyptec HT', variant: 'Standard', batteryKwh: 70.0, maxKw: 250, acOnly: false },
+    { brand: 'GAC Aion', model: 'Hyptec HT', variant: 'Mid', batteryKwh: 83.0, maxKw: 250, acOnly: false },
+    { brand: 'GAC Aion', model: 'Hyptec HT', variant: 'Premium', batteryKwh: 99.5, maxKw: 250, acOnly: false },
+    { brand: 'Geely', model: 'EX5', variant: 'Standard', batteryKwh: 49.52, maxKw: 100, acOnly: false },
+    { brand: 'Geely', model: 'EX5', variant: 'Mid', batteryKwh: 60.22, maxKw: 100, acOnly: false },
+    { brand: 'Geely', model: 'EX5', variant: 'Premium', batteryKwh: 70.19, maxKw: 100, acOnly: false },
+    { brand: 'Hyundai', model: 'Ioniq 5', variant: 'Standard', batteryKwh: 63.0, maxKw: 350, acOnly: false },
+    { brand: 'Hyundai', model: 'Ioniq 5', variant: 'Premium', batteryKwh: 84.0, maxKw: 350, acOnly: false },
+    { brand: 'Kia', model: 'EV6', variant: 'Standard', batteryKwh: 58.0, maxKw: 180, acOnly: false },
+    { brand: 'Kia', model: 'EV6', variant: 'Mid', batteryKwh: 77.4, maxKw: 240, acOnly: false },
+    { brand: 'Kia', model: 'EV6', variant: 'Premium', batteryKwh: 84.0, maxKw: 260, acOnly: false },
+    { brand: 'Toyota', model: 'bZ4X', variant: 'Standard', batteryKwh: 71.4, maxKw: 150, acOnly: false },
+    { brand: 'MG', model: 'MG4 EV', variant: 'Standard', batteryKwh: 51.0, maxKw: 88, acOnly: false },
+    { brand: 'MG', model: 'MG4 EV', variant: 'Lux', batteryKwh: 64.0, maxKw: 140, acOnly: false },
+    { brand: 'Neta', model: 'V-II', variant: 'Standard', batteryKwh: 40.7, maxKw: 50, acOnly: false },
+    { brand: 'DFSK', model: 'Seres E1', variant: 'Standard', batteryKwh: 13.8, maxKw: null, acOnly: true, note: 'AC only (max kW not specified in source)' },
+    { brand: 'DFSK', model: 'Seres E1', variant: 'Long Range', batteryKwh: 16.8, maxKw: null, acOnly: true, note: 'AC only (max kW not specified in source)' },
+    { brand: 'Smart', model: '#1', variant: 'Standard', batteryKwh: 44.0, maxKw: 150, acOnly: false },
+    { brand: 'Smart', model: '#1', variant: 'Premium', batteryKwh: 66.0, maxKw: 150, acOnly: false },
+    { brand: 'Smart', model: '#3', variant: 'Premium', batteryKwh: 66.0, maxKw: 150, acOnly: false },
+    { brand: 'BMW', model: 'i5', variant: 'eDrive40', batteryKwh: 81.2, maxKw: 205, acOnly: false },
+    { brand: 'Tesla', model: 'Model 3', variant: 'RWD', batteryKwh: 57.5, maxKw: 250, acOnly: false },
+    { brand: 'Tesla', model: 'Model 3', variant: 'Long Range', batteryKwh: 75.0, maxKw: 250, acOnly: false }
+  ];
+
+  const CHARGER_PRESETS = [
+    { label: 'AC Type 2 — 7 kW (home)', kw: 7 },
+    { label: 'AC Type 2 — 11 kW', kw: 11 },
+    { label: 'AC Type 2 — 22 kW', kw: 22 },
+    { label: 'DC CCS2 — 25 kW', kw: 25 },
+    { label: 'DC CCS2 — 50 kW', kw: 50 },
+    { label: 'DC CCS2 — 100 kW', kw: 100 },
+    { label: 'DC CCS2 — 150 kW', kw: 150 },
+    { label: 'DC CCS2 — 200 kW', kw: 200 },
+    { label: 'DC Ultra — 250 kW', kw: 250 },
+    { label: 'DC Ultra — 350 kW', kw: 350 },
+    { label: 'Custom (enter kW)', kw: null }
+  ];
+
+  const MAX_CARS = 10;
+  const STORAGE_KEY = 'ev-garage-v1';
+
+  const state = {
+    screen: 'home', garage: [], toast: null,
+    addBrand: null, addModel: null, addVariant: null,
+    chargeId: null, currentPct: 20, targetPct: 80, presetIdx: 4, customKw: '', timeAvailableMin: 30,
+    timer: { totalSec: 0, remainingSec: 0, isRunning: false, carName: '', effectiveKw: 0,
+             kWhAdded: 0, currentPct: 0, targetPct: 0 }
+  };
+  let timerInterval = null;
+
+  function loadGarage() {
+    try {
+      const json = localStorage.getItem(STORAGE_KEY);
+      state.garage = json ? JSON.parse(json) : [];
+    } catch (e) { state.garage = []; }
+  }
+  function saveGarage() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.garage)); } catch (e) {}
+  }
+  function uid() { return Math.random().toString(36).slice(2, 10); }
+  function fmtKwh(v) { return v % 1 === 0 ? v.toFixed(0) : v.toFixed(2); }
+  function fmtKw(v) { return v == null ? '—' : (v % 1 === 0 ? v.toFixed(0) : v.toFixed(1)); }
+  function fmtHms(s) {
+    s = Math.max(0, Math.floor(s));
+    const h = Math.floor(s/3600), m = Math.floor((s%3600)/60), sec = s%60;
+    return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(sec).padStart(2,'0');
+  }
+  function fmtMin(m) {
+    m = Math.round(m);
+    if (m < 60) return m + ' min';
+    const h = Math.floor(m/60), mm = m%60;
+    return mm === 0 ? h + ' h' : h + ' h ' + mm + ' min';
+  }
+  function findCar(b, m, v) { return EV_CATALOG.find(c => c.brand === b && c.model === m && c.variant === v) || null; }
+  function brandsList() { return [...new Set(EV_CATALOG.map(c => c.brand))].sort(); }
+  function modelsFor(b) { return [...new Set(EV_CATALOG.filter(c => c.brand === b).map(c => c.model))]; }
+  function variantsFor(b, m) { return EV_CATALOG.filter(c => c.brand === b && c.model === m).map(c => c.variant); }
+
+  function calculateCharging(car, currentPct, targetPct, chargerKw) {
+    if (currentPct < 0 || currentPct > 100) return { error: 'Current battery must be between 0 and 100%.' };
+    if (targetPct < 0 || targetPct > 100) return { error: 'Target charge level must be between 0 and 100%.' };
+    if (targetPct <= currentPct) return { error: 'Target must be higher than current battery.' };
+    if (!(chargerKw > 0)) return { error: 'Charger power must be greater than 0 kW.' };
+    const kWhToAdd = car.batteryKwh * (targetPct - currentPct) / 100;
+    let effectiveKw, capped, unknownMax;
+    if (car.maxKw == null) { effectiveKw = chargerKw; capped = false; unknownMax = true; }
+    else { effectiveKw = Math.min(chargerKw, car.maxKw); capped = chargerKw > car.maxKw; unknownMax = false; }
+    const totalSec = Math.max(1, Math.round((kWhToAdd / effectiveKw) * 3600));
+    return { effectiveKw, totalSec, kWhToAdd, capped, unknownMax };
+  }
+
+  function calculateTimeLimited(car, currentPct, chargerKw, timeMin) {
+    if (!(chargerKw > 0) || !(timeMin > 0)) return null;
+    if (currentPct >= 100) return { finalPct: 100, kWhAdded: 0, fullyCharged: true, effectiveKw: 0, timeToFullMin: 0 };
+    const effectiveKw = car.maxKw == null ? chargerKw : Math.min(chargerKw, car.maxKw);
+    const headroom = car.batteryKwh * (100 - currentPct) / 100;
+    const wouldAdd = effectiveKw * (timeMin / 60);
+    const actualAdded = Math.min(wouldAdd, headroom);
+    const finalPct = currentPct + (actualAdded / car.batteryKwh) * 100;
+    const fullyCharged = wouldAdd >= headroom;
+    const timeToFullMin = fullyCharged ? (headroom / effectiveKw) * 60 : null;
+    return { effectiveKw, kWhAdded: actualAdded, finalPct, fullyCharged, timeToFullMin };
+  }
+
+  const ICONS = {
+    back: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>',
+    plus: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+    bolt: '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+    trash: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>',
+    play: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>',
+    pause: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>',
+    refresh: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>',
+    check: '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
+    warn: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:2px;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12" y2="17"/></svg>',
+    info: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>'
+  };
+
+  function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+  function renderHome() {
+    const cars = state.garage;
+    let body;
+    if (cars.length === 0) {
+      body = '<div class="ev-empty"><div style="margin-bottom:14px;color:#FF3131;display:flex;justify-content:center;">' + ICONS.bolt + '</div><div style="font-size:16px;font-weight:500;color:#1A1A1A;margin-bottom:8px;">Your garage is empty</div>Pick from 44 EV variants currently sold in Indonesia. You can save up to ' + MAX_CARS + ' cars.</div>';
+    } else {
+      body = cars.map(s => {
+        const c = findCar(s.brand, s.model, s.variant);
+        const spec = c ? (fmtKwh(c.batteryKwh) + ' kWh · max ' + (c.maxKw != null ? fmtKw(c.maxKw) + ' kW' : 'AC only')) : '';
+        return '<div class="ev-car-card" data-action="charge" data-id="' + s.id + '">' +
+          '<div class="ev-car-icon">' + ICONS.bolt + '</div>' +
+          '<div class="ev-car-body"><div class="ev-car-name">' + escapeHtml(s.brand) + ' ' + escapeHtml(s.model) + '</div><div class="ev-car-variant">' + escapeHtml(s.variant) + '</div><div class="ev-car-spec">' + spec + '</div></div>' +
+          '<button class="ev-del-btn" data-action="del" data-id="' + s.id + '" aria-label="Remove">' + ICONS.trash + '</button>' +
+        '</div>';
+      }).join('');
+      body = '<div class="ev-counter"><span>' + cars.length + ' of ' + MAX_CARS + ' saved</span><span>Tap to charge</span></div><div class="ev-stack">' + body + '</div>';
+    }
+    const addDisabled = cars.length >= MAX_CARS ? 'disabled' : '';
+    const toast = state.toast ? '<div class="ev-toast">' + escapeHtml(state.toast) + '</div>' : '';
+    return '<div class="ev-bar"><div class="ev-title">My EV Garage</div><button data-action="about" aria-label="About">' + ICONS.info + '</button></div>' +
+      '<div class="ev-content">' + body + toast +
+      '<div style="margin-top:18px;"><button class="ev-primary" data-action="add" ' + addDisabled + '>' + ICONS.plus + ' Add Car</button></div>' +
+      '</div>';
+  }
+
+  function renderAdd() {
+    const brands = brandsList();
+    const models = state.addBrand ? modelsFor(state.addBrand) : [];
+    const variants = (state.addBrand && state.addModel) ? variantsFor(state.addBrand, state.addModel) : [];
+    const car = (state.addBrand && state.addModel && state.addVariant) ? findCar(state.addBrand, state.addModel, state.addVariant) : null;
+    const sel = (id, value, options, enabled, placeholder) => {
+      const opts = '<option value="">' + escapeHtml(placeholder) + '</option>' + options.map(o => '<option value="' + escapeHtml(o) + '"' + (o === value ? ' selected' : '') + '>' + escapeHtml(o) + '</option>').join('');
+      return '<select id="' + id + '" class="ev-field"' + (enabled ? '' : ' disabled') + '>' + opts + '</select>';
+    };
+    let preview = '';
+    if (car) {
+      preview = '<div class="ev-card-tinted">' +
+        '<div style="font-size:15px;font-weight:500;margin-bottom:8px;">' + escapeHtml(car.brand) + ' ' + escapeHtml(car.model) + ' — ' + escapeHtml(car.variant) + '</div>' +
+        '<div class="ev-row"><span class="lbl">Battery capacity</span><span class="val">' + fmtKwh(car.batteryKwh) + ' kWh</span></div>' +
+        '<div class="ev-row"><span class="lbl">Max charging power</span><span class="val">' + (car.maxKw != null ? fmtKw(car.maxKw) + ' kW' : 'Unknown') + '</span></div>' +
+        '<div class="ev-row"><span class="lbl">Charging type</span><span class="val">' + (car.acOnly ? 'AC only' : 'DC fast capable') + '</span></div>' +
+        (car.note ? '<div class="ev-warn">' + ICONS.warn + '<span>' + escapeHtml(car.note) + '</span></div>' : '') +
+      '</div>';
+    }
+    const toast = state.toast ? '<div class="ev-toast">' + escapeHtml(state.toast) + '</div>' : '';
+    return '<div class="ev-bar"><button data-action="back" aria-label="Back">' + ICONS.back + '</button><div class="ev-title">Add Car</div></div>' +
+      '<div class="ev-content"><div class="ev-stack">' +
+        '<div style="font-size:14px;color:#666666;line-height:1.5;">Pick brand, model, and variant. Battery and charging specs fill in automatically.</div>' +
+        '<div><label class="ev-label">Brand</label>' + sel('add-brand', state.addBrand || '', brands, true, 'Select brand') + '</div>' +
+        '<div><label class="ev-label">Model</label>' + sel('add-model', state.addModel || '', models, !!state.addBrand, state.addBrand ? 'Select model' : 'Select brand first') + '</div>' +
+        '<div><label class="ev-label">Variant</label>' + sel('add-variant', state.addVariant || '', variants, !!state.addModel, state.addModel ? 'Select variant' : 'Select model first') + '</div>' +
+        preview + toast +
+        '<button class="ev-primary" data-action="save" ' + (car ? '' : 'disabled') + '>Save to garage</button>' +
+      '</div></div>';
+  }
+
+  function renderCharge() {
+    const saved = state.garage.find(s => s.id === state.chargeId);
+    if (!saved) { state.screen = 'home'; return renderHome(); }
+    const car = findCar(saved.brand, saved.model, saved.variant);
+    if (!car) { state.screen = 'home'; return renderHome(); }
+
+    const preset = CHARGER_PRESETS[state.presetIdx];
+    const chargerKw = preset.kw != null ? preset.kw : (parseFloat(state.customKw) || 0);
+    const calc = calculateCharging(car, state.currentPct, state.targetPct, chargerKw);
+    const tlCalc = calculateTimeLimited(car, state.currentPct, chargerKw, state.timeAvailableMin);
+
+    const inPack = car.batteryKwh * state.currentPct / 100;
+    const targetKwh = car.batteryKwh * state.targetPct / 100;
+    const willAdd = targetKwh - inPack;
+
+    let calcCard;
+    if (calc.error) {
+      calcCard = '<div class="ev-calc-card invalid"><div style="font-size:12px;font-weight:600;margin-bottom:4px;text-transform:uppercase;letter-spacing:0.5px;">Time needed to reach target</div><div style="font-size:34px;font-weight:500;">—</div><div style="margin-top:8px;font-size:13px;">' + escapeHtml(calc.error) + '</div></div>';
+    } else {
+      let warnings = '';
+      if (calc.capped) warnings += '<div class="ev-warn">' + ICONS.warn + '<span>Charger (' + fmtKw(chargerKw) + ' kW) exceeds car max (' + fmtKw(car.maxKw) + ' kW). Capped to car max.</span></div>';
+      if (calc.unknownMax) warnings += '<div class="ev-warn">' + ICONS.warn + '<span>Car max charging power not specified in source data.</span></div>';
+      calcCard = '<div class="ev-calc-card">' +
+        '<div style="font-size:12px;font-weight:600;margin-bottom:4px;text-transform:uppercase;letter-spacing:0.5px;">Time needed to reach ' + state.targetPct + '%</div>' +
+        '<div style="font-size:34px;font-weight:500;font-variant-numeric:tabular-nums;">' + fmtHms(calc.totalSec) + '</div>' +
+        '<div style="margin-top:8px;font-size:13px;">Adds ' + calc.kWhToAdd.toFixed(2) + ' kWh at ' + fmtKw(calc.effectiveKw) + ' kW</div>' +
+        warnings +
+      '</div>';
+    }
+
+    let tlCard;
+    if (!tlCalc) {
+      tlCard = '<div class="ev-mini-card"><div style="font-size:13px;color:#666666;">Set a charger and time to see how far you can charge.</div></div>';
+    } else if (tlCalc.fullyCharged) {
+      tlCard = '<div class="ev-mini-card"><div style="font-size:14px;font-weight:500;">Battery will reach 100% in ' + fmtMin(tlCalc.timeToFullMin) + '</div><div style="font-size:13px;color:#666666;margin-top:2px;">Faster than your ' + fmtMin(state.timeAvailableMin) + ' window.</div></div>';
+    } else {
+      tlCard = '<div class="ev-mini-card"><div style="font-size:14px;font-weight:500;">In ' + fmtMin(state.timeAvailableMin) + ', you will reach ' + Math.floor(tlCalc.finalPct) + '%</div><div style="font-size:13px;color:#666666;margin-top:2px;">Adds ' + tlCalc.kWhAdded.toFixed(2) + ' kWh at ' + fmtKw(tlCalc.effectiveKw) + ' kW.</div></div>';
+    }
+
+    const presetOpts = CHARGER_PRESETS.map((p, i) => '<option value="' + i + '"' + (i === state.presetIdx ? ' selected' : '') + '>' + escapeHtml(p.label) + '</option>').join('');
+    const customField = preset.kw == null ? '<div><label class="ev-label">Charger power (kW)</label><input id="ev-custom" class="ev-field" type="text" inputmode="decimal" placeholder="e.g. 75" value="' + escapeHtml(state.customKw) + '" /></div>' : '';
+    const startEnabled = !calc.error && calc.totalSec > 0;
+    const targetHelper = state.targetPct <= state.currentPct ? '<span style="color:#C62828;">Move higher than current</span>' : 'Will add ' + willAdd.toFixed(2) + ' kWh (' + inPack.toFixed(2) + ' to ' + targetKwh.toFixed(2) + ' kWh)';
+
+    return '<div class="ev-bar"><button data-action="back" aria-label="Back">' + ICONS.back + '</button><div class="ev-title">Charge Setup</div></div>' +
+      '<div class="ev-content"><div class="ev-stack">' +
+        '<div class="ev-card-tinted"><div style="font-size:15px;font-weight:500;">' + escapeHtml(car.brand) + ' ' + escapeHtml(car.model) + ' — ' + escapeHtml(car.variant) + '</div><div style="font-size:13px;color:#666666;margin-top:2px;">Battery ' + fmtKwh(car.batteryKwh) + ' kWh · max ' + (car.maxKw != null ? fmtKw(car.maxKw) + ' kW' : 'AC only') + '</div></div>' +
+        '<div><label class="ev-label">Current battery</label><div class="ev-pct-row"><input id="ev-current" type="range" min="0" max="100" step="1" value="' + state.currentPct + '" /><span class="ev-pct-val">' + state.currentPct + '%</span></div><div class="ev-help">In pack: ' + inPack.toFixed(2) + ' kWh</div></div>' +
+        '<div><label class="ev-label">Charger type</label>' + '<select id="ev-preset" class="ev-field">' + presetOpts + '</select></div>' +
+        customField +
+        '<div class="ev-divider"></div>' +
+        '<div class="ev-section-label">Plan A — charge to a target</div>' +
+        '<div><label class="ev-label">Target charge level</label><div class="ev-pct-row"><input id="ev-target" type="range" min="0" max="100" step="1" value="' + state.targetPct + '" /><span class="ev-pct-val">' + state.targetPct + '%</span></div><div class="ev-help">' + targetHelper + '</div></div>' +
+        calcCard +
+        '<div class="ev-divider"></div>' +
+        '<div class="ev-section-label">Plan B — limited time</div>' +
+        '<div><label class="ev-label">Time available</label><div class="ev-pct-row"><input id="ev-time" type="range" min="5" max="480" step="5" value="' + state.timeAvailableMin + '" /><span class="ev-pct-val">' + fmtMin(state.timeAvailableMin) + '</span></div></div>' +
+        tlCard +
+        '<div class="ev-divider"></div>' +
+        '<button class="ev-primary" data-action="start" ' + (startEnabled ? '' : 'disabled') + '>' + ICONS.play + ' Start charging (Plan A)</button>' +
+      '</div></div>';
+  }
+
+  function renderTimer() {
+    const t = state.timer;
+    const completed = t.remainingSec <= 0;
+    const progress = t.totalSec > 0 ? Math.min(100, ((t.totalSec - t.remainingSec) / t.totalSec) * 100) : 0;
+    let controls = '';
+    if (!completed) {
+      controls = '<div class="ev-button-row">' +
+        '<button class="ev-primary" data-action="toggle">' + (t.isRunning ? ICONS.pause + ' Pause' : ICONS.play + ' Start') + '</button>' +
+        '<button class="ev-secondary" data-action="reset">' + ICONS.refresh + ' Reset</button>' +
+      '</div>';
+    }
+    const completeCard = completed ? '<div class="ev-complete"><div style="margin-bottom:8px;color:#FF3131;display:flex;justify-content:center;">' + ICONS.check + '</div><div style="font-size:16px;font-weight:500;">Charging complete</div><button class="ev-primary" data-action="back-home" style="margin-top:16px;">Back to garage</button></div>' : '';
+    return '<div class="ev-bar"><button data-action="back-home" aria-label="Back">' + ICONS.back + '</button><div class="ev-title">Charging</div></div>' +
+      '<div class="ev-content">' +
+        '<div style="text-align:center;font-size:15px;font-weight:500;margin-bottom:14px;">' + escapeHtml(t.carName) + '</div>' +
+        '<div class="ev-timer-num" id="ev-timer-num">' + fmtHms(t.remainingSec) + '</div>' +
+        '<div class="ev-timer-sub" id="ev-timer-sub">' + (completed ? 'Charging complete' : (t.isRunning ? 'Charging in progress…' : 'Ready to start')) + '</div>' +
+        '<div class="ev-progress"><div class="ev-progress-bar" id="ev-timer-bar" style="width:' + progress.toFixed(1) + '%"></div></div>' +
+        '<div class="ev-card-tinted">' +
+          '<div style="font-size:12px;font-weight:600;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.5px;">Session summary</div>' +
+          '<div class="ev-row"><span class="lbl">Charging from</span><span class="val">' + t.currentPct + '% to ' + t.targetPct + '%</span></div>' +
+          '<div class="ev-row"><span class="lbl">Energy added</span><span class="val">' + t.kWhAdded.toFixed(2) + ' kWh</span></div>' +
+          '<div class="ev-row"><span class="lbl">Effective power</span><span class="val">' + fmtKw(t.effectiveKw) + ' kW</span></div>' +
+          '<div class="ev-row"><span class="lbl">Total estimated time</span><span class="val">' + fmtHms(t.totalSec) + '</span></div>' +
+        '</div>' +
+        '<div style="margin-top:14px;">' + controls + '</div>' +
+        completeCard +
+      '</div>';
+  }
+
+  function renderAbout() {
+    return '<div class="ev-bar"><button data-action="back" aria-label="Back">' + ICONS.back + '</button><div class="ev-title">About</div></div>' +
+      '<div class="ev-content">' +
+        '<img class="ev-about-logo" src="logo.webp" alt="App logo" />' +
+        '<div class="ev-about-h">EV Charging Calculator</div>' +
+        '<div class="ev-about-sub">Version 1.0 (V1) · 2026</div>' +
+        '<div class="ev-about-body">A practical companion app for EV drivers in Indonesia. Estimates charging time and reachable battery levels across the 44 EV variants currently on sale, accounting for the vehicle\'s maximum acceptance power and the charger\'s rated output.</div>' +
+        '<div class="ev-about-meta">' +
+          '<div>Designed and developed by</div>' +
+          '<div style="margin-top:4px;"><strong>Evan Satrio</strong></div>' +
+          '<div style="margin-top:2px;"><a href="mailto:mail@evansatrio.com">mail@evansatrio.com</a></div>' +
+          '<div style="margin-top:16px;font-size:13px;color:#999999;">Catalogue compiled from brand-published specifications as of 2026.</div>' +
+        '</div>' +
+      '</div>';
+  }
+
+  function render() {
+    if (timerInterval && state.screen !== 'timer') { clearInterval(timerInterval); timerInterval = null; }
+    const root = document.getElementById('ev-app');
+    let html;
+    switch (state.screen) {
+      case 'home': html = renderHome(); break;
+      case 'add': html = renderAdd(); break;
+      case 'charge': html = renderCharge(); break;
+      case 'timer': html = renderTimer(); break;
+      case 'about': html = renderAbout(); break;
+    }
+    root.innerHTML = html;
+    attachHandlers();
+    if (state.toast) { setTimeout(() => { state.toast = null; render(); }, 2400); }
+  }
+
+  function tickTimer() {
+    if (state.screen !== 'timer') return;
+    if (state.timer.remainingSec <= 0) { state.timer.isRunning = false; clearInterval(timerInterval); timerInterval = null; render(); return; }
+    state.timer.remainingSec--;
+    const numEl = document.getElementById('ev-timer-num');
+    const subEl = document.getElementById('ev-timer-sub');
+    const barEl = document.getElementById('ev-timer-bar');
+    if (numEl) numEl.textContent = fmtHms(state.timer.remainingSec);
+    if (subEl) subEl.textContent = state.timer.remainingSec <= 0 ? 'Charging complete' : 'Charging in progress…';
+    if (barEl && state.timer.totalSec > 0) {
+      const p = ((state.timer.totalSec - state.timer.remainingSec) / state.timer.totalSec) * 100;
+      barEl.style.width = p.toFixed(1) + '%';
+    }
+    if (state.timer.remainingSec <= 0) { state.timer.isRunning = false; clearInterval(timerInterval); timerInterval = null; render(); }
+  }
+
+  function attachHandlers() {
+    const root = document.getElementById('ev-app');
+    root.querySelectorAll('[data-action]').forEach(el => {
+      el.addEventListener('click', (e) => {
+        const action = el.getAttribute('data-action');
+        const id = el.getAttribute('data-id');
+        e.stopPropagation();
+        handleAction(action, id);
+      });
+    });
+    if (state.screen === 'add') {
+      const b = document.getElementById('add-brand');
+      if (b) b.addEventListener('change', (e) => { state.addBrand = e.target.value || null; state.addModel = null; state.addVariant = null; render(); });
+      const m = document.getElementById('add-model');
+      if (m) m.addEventListener('change', (e) => { state.addModel = e.target.value || null; state.addVariant = null; render(); });
+      const v = document.getElementById('add-variant');
+      if (v) v.addEventListener('change', (e) => { state.addVariant = e.target.value || null; render(); });
+    }
+    if (state.screen === 'charge') {
+      const cur = document.getElementById('ev-current');
+      if (cur) cur.addEventListener('input', (e) => { state.currentPct = parseInt(e.target.value, 10); render(); });
+      const tgt = document.getElementById('ev-target');
+      if (tgt) tgt.addEventListener('input', (e) => { state.targetPct = parseInt(e.target.value, 10); render(); });
+      const tm = document.getElementById('ev-time');
+      if (tm) tm.addEventListener('input', (e) => { state.timeAvailableMin = parseInt(e.target.value, 10); render(); });
+      const ps = document.getElementById('ev-preset');
+      if (ps) ps.addEventListener('change', (e) => { state.presetIdx = parseInt(e.target.value, 10); render(); });
+      const ck = document.getElementById('ev-custom');
+      if (ck) ck.addEventListener('input', (e) => { state.customKw = e.target.value.replace(/[^0-9.]/g, ''); render(); });
+    }
+  }
+
+  function handleAction(action, id) {
+    switch (action) {
+      case 'add':
+        state.addBrand = null; state.addModel = null; state.addVariant = null; state.toast = null;
+        state.screen = 'add'; render(); break;
+      case 'about':
+        state.toast = null; state.screen = 'about'; render(); break;
+      case 'back':
+        state.toast = null; state.screen = 'home'; render(); break;
+      case 'back-home':
+        if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+        state.timer.isRunning = false; state.toast = null; state.screen = 'home'; render(); break;
+      case 'save': {
+        if (!state.addBrand || !state.addModel || !state.addVariant) return;
+        if (state.garage.length >= MAX_CARS) { state.toast = 'Garage is full (' + MAX_CARS + ' cars max).'; render(); return; }
+        const dup = state.garage.some(s => s.brand === state.addBrand && s.model === state.addModel && s.variant === state.addVariant);
+        if (dup) { state.toast = 'This exact variant is already in your garage.'; render(); return; }
+        state.garage.push({ id: uid(), brand: state.addBrand, model: state.addModel, variant: state.addVariant, savedAt: Date.now() });
+        saveGarage();
+        state.toast = 'Saved to garage.'; state.screen = 'home'; render(); break;
+      }
+      case 'del': {
+        state.garage = state.garage.filter(s => s.id !== id);
+        saveGarage();
+        state.toast = 'Removed.'; render(); break;
+      }
+      case 'charge':
+        state.chargeId = id; state.currentPct = 20; state.targetPct = 80; state.presetIdx = 4; state.customKw = ''; state.timeAvailableMin = 30; state.toast = null;
+        state.screen = 'charge'; render(); break;
+      case 'start': {
+        const saved = state.garage.find(s => s.id === state.chargeId);
+        if (!saved) return;
+        const car = findCar(saved.brand, saved.model, saved.variant);
+        if (!car) return;
+        const preset = CHARGER_PRESETS[state.presetIdx];
+        const chargerKw = preset.kw != null ? preset.kw : (parseFloat(state.customKw) || 0);
+        const calc = calculateCharging(car, state.currentPct, state.targetPct, chargerKw);
+        if (calc.error) return;
+        state.timer = { totalSec: calc.totalSec, remainingSec: calc.totalSec, isRunning: false,
+                        carName: car.brand + ' ' + car.model + ' — ' + car.variant,
+                        effectiveKw: calc.effectiveKw, kWhAdded: calc.kWhToAdd,
+                        currentPct: state.currentPct, targetPct: state.targetPct };
+        state.screen = 'timer'; render(); break;
+      }
+      case 'toggle': {
+        if (state.timer.remainingSec <= 0) return;
+        state.timer.isRunning = !state.timer.isRunning;
+        if (state.timer.isRunning) { if (timerInterval) clearInterval(timerInterval); timerInterval = setInterval(tickTimer, 1000); }
+        else { if (timerInterval) { clearInterval(timerInterval); timerInterval = null; } }
+        render(); break;
+      }
+      case 'reset':
+        if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+        state.timer.isRunning = false; state.timer.remainingSec = state.timer.totalSec; render(); break;
+    }
+  }
+
+  // Bridge for the system Back button. MainActivity calls this; we return
+  // true if the in-app navigation handled it, false to let Android exit.
+  window.handleAndroidBack = function() {
+    if (state.screen === 'home') return false;
+    if (state.screen === 'timer') {
+      handleAction('back-home');
+    } else {
+      handleAction('back');
+    }
+    return true;
+  };
+
+  loadGarage();
+  render();
+})();
+</script>
+</body>
+</html>
